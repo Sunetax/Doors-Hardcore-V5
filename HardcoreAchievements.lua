@@ -156,10 +156,12 @@ local function ProcessQueue()
 	isShowing = false
 end
 
-local function GrantAchievement(id)
+local function GrantAchievement(id, allowDead)
 	if Unlocked[id] or not AchievementsData[id] then return end
-	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 then return end
+	if not allowDead then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 then return end
+	end
 
 	Unlocked[id] = true
 	table.insert(Queue, id)
