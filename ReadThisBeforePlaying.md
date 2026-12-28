@@ -16,7 +16,7 @@
 
 ### 🚀 Loadstring (Execute in Lobby or Elevator)
 ```lua
-loadstring(game:HttpGet("https://githubusercontent.com"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Sunetax/Doors-Hardcore-V5/refs/heads/main/HardcoreModeV5.lua"))()
 ```
 
 ---
