@@ -1,6 +1,9 @@
 -- Rebound Fixed (V5)
 local G = getgenv()
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 local remotesFolder = nil
 
 local ghHost = table.concat({"raw", "github" .. "usercontent", "com"}, ".")
@@ -9,6 +12,31 @@ local MODEL_URL = baseF .. "Doors-Hotel-Hardcore/main/rebounderlol.rbxm"
 local MOVE_SND_URL = baseF .. "RevivedOldHardcore/main/MovingRebound.mp3"
 local JS_SND_URL = baseF .. "RevivedOldHardcore/main/JumpscareReb.mp3"
 local WARN_SND_URL = baseF .. "RevivedOldHardcore/main/Warning.mp3"
+
+local function getGameCamShake()
+	local ok, mg = pcall(function()
+		return require(Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("MainUI"):WaitForChild("Initiator"):WaitForChild("Main_Game"))
+	end)
+	if ok and mg and mg.camShaker then
+		return mg.camShaker
+	end
+	if G.HardcoreFallbackShake then
+		return G.HardcoreFallbackShake
+	end
+	local okMod, CameraShaker = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("CameraShaker"))
+	end)
+	if okMod and CameraShaker then
+		local sh = CameraShaker.new(Enum.RenderPriority.Camera.Value + 1, function(cf)
+			local cam = workspace.CurrentCamera
+			if cam then cam.CFrame = cam.CFrame * cf end
+		end)
+		sh:Start()
+		G.HardcoreFallbackShake = sh
+		return sh
+	end
+	return nil
+end
 
 G.LoadGithubAudio = function(url)
 	if not (writefile and getcustomasset and request) then return nil end
@@ -72,21 +100,14 @@ G.LoadGithubModel = function(url)
 end
 
 local function Rebound()
-	local repStorage = game.ReplicatedStorage
-	local gameData = repStorage.GameData
+	local gameData = ReplicatedStorage.GameData
 	local latestRoom = gameData.LatestRoom
 	local plusRoom = latestRoom.Value + 1
 	local currentRooms = workspace.CurrentRooms
 	local killed = false
 	local speed = 2
 	local entity = nil
-	local cameraShaker = require(game.ReplicatedStorage.CameraShaker)
-	local camera = workspace.CurrentCamera
-
-	local camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf)
-		camera.CFrame = camera.CFrame * cf
-	end)
-	camShake:Start()
+	local camShake = getGameCamShake()
 
 	if G.LoadGithubModel then
 		entity = G.LoadGithubModel(MODEL_URL)
@@ -128,7 +149,7 @@ local function Rebound()
 		if room == 50 or room == 100 then return true end
 		if workspace:FindFirstChild("SeekMovingNewClone") then return true end
 		if workspace:FindFirstChild("SeekMoving") then return true end
-		for _, sound in pairs(game.ReplicatedStorage:GetChildren()) do
+		for _, sound in pairs(ReplicatedStorage:GetChildren()) do
 			if sound:IsA("Sound") and sound.IsPlaying then
 				if sound.Name:find("Music") or sound.Name == "Shade" then
 					return true
@@ -138,23 +159,30 @@ local function Rebound()
 		return false
 	end
 
+	local rayParams = RaycastParams.new()
+	rayParams.FilterDescendantsInstances = {entity}
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
 	local function canSeeTarget(target, size)
 		if killed == true or isBossActive() then return false end
+		local hrp = target:FindFirstChild("HumanoidRootPart")
+		if not hrp then return false end
 		local origin = entityPart.Position
-		local direction = (target.HumanoidRootPart.Position - origin).unit * size
-		local ray = Ray.new(origin, direction)
-		local hit = workspace:FindPartOnRay(ray, entityPart)
-		if hit and hit:IsDescendantOf(target) then
+		local diff = hrp.Position - origin
+		if diff.Magnitude > size then return false end
+		local result = workspace:Raycast(origin, diff.Unit * size, rayParams)
+		if result and result.Instance and result.Instance:IsDescendantOf(target) then
 			killed = true
 			return true
 		end
 		return false
 	end
 
-	task.spawn(function()
+
+		task.spawn(function()
 		while entityPart and entityPart.Parent and entity and entity.Parent do
 			task.wait(0.25)
-			local v = game.Players.LocalPlayer
+			local v = Players.LocalPlayer
 			if v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
 				if canSeeTarget(v.Character, 50) and not v.Character:GetAttribute("Hiding") then
 					moving:Stop()
@@ -164,12 +192,13 @@ local function Rebound()
 					local JSSIZE = Instance.new("ImageLabel")
 
 					ReboundJs.Name = "ReboundJs"
+					ReboundJs.IgnoreGuiInset = true
 					ReboundJs.Parent = v:WaitForChild("PlayerGui")
 
 					Static.Name = "Static"
 					Static.Parent = ReboundJs
 					Static.BackgroundTransparency = 1
-					Static.Size = UDim2.new(11, 0, 111, 0)
+					Static.Size = UDim2.new(1, 0, 1, 0)
 					Static.Image = "rbxassetid://236543215"
 					Static.ImageTransparency = 1
 
@@ -206,7 +235,7 @@ local function Rebound()
 					end)
 
 					task.spawn(function()
-						local Plr = game.Players.LocalPlayer
+						local Plr = Players.LocalPlayer
 						local gui = ReboundJs
 						local jspos = gui.JSSIZE
 						local rebjumpscare = G.LoadGithubAudio(JS_SND_URL)
@@ -215,19 +244,19 @@ local function Rebound()
 						jumpscare.Parent = workspace
 						jumpscare.Volume = 5
 						jumpscare:Play()
-						game.Debris:AddItem(jumpscare, 10)
+						Debris:AddItem(jumpscare, 10)
 
-						game.TweenService:Create(Static, TweenInfo.new(0.5), {
+						TweenService:Create(Static, TweenInfo.new(0.5), {
 							ImageTransparency = 0.8
 						}):Play()
-						game.TweenService:Create(ReboundImg, TweenInfo.new(0.5), {
+						TweenService:Create(ReboundImg, TweenInfo.new(0.5), {
 							Size = jspos.Size,
 							Position = jspos.Position
 						}):Play()
 						task.spawn(function()
 							task.wait(0.3)
 							Plr.Character:FindFirstChildWhichIsA("Humanoid"):TakeDamage(100)
-							local stats = game.ReplicatedStorage.GameStats["Player_" .. Plr.Character.Name]
+							local stats = ReplicatedStorage.GameStats["Player_" .. Plr.Character.Name]
 							stats.Total.DeathCause.Value = "Rebound"
 							local hints = {
 								"You died to the entity designated as Rebound...",
@@ -243,10 +272,10 @@ local function Rebound()
 							end
 						end)
 						task.wait(0.5)
-						game.TweenService:Create(Static, TweenInfo.new(1), {
+						TweenService:Create(Static, TweenInfo.new(1), {
 							ImageTransparency = 1
 						}):Play()
-						game.TweenService:Create(ReboundImg, TweenInfo.new(0.3), {
+						TweenService:Create(ReboundImg, TweenInfo.new(0.3), {
 							ImageTransparency = 1
 						}):Play()
 						task.wait(1)
@@ -254,9 +283,8 @@ local function Rebound()
 					end)
 				end
 
-				if entityPart and not ((entityPart.Position - v.Character.HumanoidRootPart.Position).Magnitude > 60) then
-					camShake:Start()
-					camShake:ShakeOnce(14, 9, 0, 2, 1, 6)
+				if entityPart and not ((entityPart.Position - v.Character.HumanoidRootPart.Position).Magnitude > 65) and camShake then
+					camShake:ShakeOnce(14, 9, 0, 1.5, 1, 6)
 				end
 			end
 		end
@@ -267,7 +295,7 @@ local function Rebound()
 		local room = currentRooms:FindFirstChild(tostring(i))
 		if room and room:FindFirstChild("RoomEntrance") then
 			local abc = room:FindFirstChild("RoomEntrance")
-			local jerk = game.TweenService:Create(
+			local jerk = TweenService:Create(
 				entityPart,
 				TweenInfo.new(speed, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
 				{CFrame = abc.CFrame + Vector3.new(0, 0.9, 0)}
@@ -277,9 +305,10 @@ local function Rebound()
 		end
 	end
 
+	moving:Stop()
 	entityPart.Anchored = false
 	entityPart.CanCollide = false
-	game.Debris:AddItem(entity, 5)
+	Debris:AddItem(entity, 5)
 end
 
 local function SpawnReb()
@@ -290,31 +319,28 @@ local function SpawnReb()
 	arrival.Parent = workspace
 	arrival.Volume = 5
 	arrival:Play()
-	game.Debris:AddItem(arrival, 8)
+	Debris:AddItem(arrival, 8)
 
-	local cameraShaker = require(game.ReplicatedStorage.CameraShaker)
-	local camera = workspace.CurrentCamera
-	local camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf)
-		camera.CFrame = camera.CFrame * cf
-	end)
+	local camShake = getGameCamShake()
 
 	local Warn = Instance.new("ColorCorrectionEffect", game.Lighting)
 	Warn.TintColor = Color3.fromRGB(65, 138, 255)
 	Warn.Saturation = -0.7
 	Warn.Contrast = 0.2
-	game.TweenService:Create(Warn, TweenInfo.new(15), {
+	TweenService:Create(Warn, TweenInfo.new(15), {
 		TintColor = Color3.fromRGB(255, 255, 255),
 		Saturation = 0,
 		Contrast = 0
 	}):Play()
-	game.Debris:AddItem(Warn, 15)
+	Debris:AddItem(Warn, 15)
 
-	camShake:Start()
-	camShake:ShakeOnce(10, 3, 0.1, 6, 2, 0.5)
+	if camShake then
+		camShake:ShakeOnce(10, 3, 0.1, 6, 2, 0.5)
+	end
 	pcall(Rebound)
 
 	while maxRebounds ~= 0 do
-		game.ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
+		ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
 		task.wait(2)
 		pcall(Rebound)
 		maxRebounds = maxRebounds - 1
@@ -325,5 +351,4 @@ local function SpawnReb()
 	end
 end
 
-pcall(SpawnReb)
-
+task.spawn(function() pcall(SpawnReb) end)
