@@ -102,7 +102,7 @@ end
 local function Rebound()
 	local gameData = ReplicatedStorage.GameData
 	local latestRoom = gameData.LatestRoom
-	local plusRoom = latestRoom.Value + 1
+	local curVal = latestRoom.Value
 	local currentRooms = workspace.CurrentRooms
 	local killed = false
 	local speed = 2
@@ -116,8 +116,9 @@ local function Rebound()
 
 	if not entity then return end
 
-	local spawnRoom = currentRooms:FindFirstChild(tostring(plusRoom))
-		or currentRooms:FindFirstChild(tostring(latestRoom.Value))
+	local spawnRoom = currentRooms:FindFirstChild(tostring(curVal + 1))
+		or currentRooms:FindFirstChild(tostring(curVal))
+		or currentRooms:FindFirstChild(tostring(curVal - 1))
 	local exitPart = spawnRoom and (spawnRoom:FindFirstChild("RoomExit")
 		or spawnRoom:FindFirstChild("RoomEntrance"))
 	local entityPart = entity.PrimaryPart or entity:FindFirstChildWhichIsA("BasePart")
@@ -130,7 +131,7 @@ local function Rebound()
 	entityPart.CFrame = exitPart.CFrame + Vector3.new(0, 0.6, 0)
 	entityPart.CanCollide = false
 	entityPart.Anchored = true
-	task.wait(4)
+	task.wait(2.5)
 
 	if workspace:FindFirstChild("SeekMovingNewClone") or workspace:FindFirstChild("SeekMoving") then
 		entity:Destroy()
@@ -178,13 +179,15 @@ local function Rebound()
 		return false
 	end
 
-
 		task.spawn(function()
 		while entityPart and entityPart.Parent and entity and entity.Parent do
-			task.wait(0.25)
+			task.wait(0.2)
 			local v = Players.LocalPlayer
-			if v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
-				if canSeeTarget(v.Character, 50) and not v.Character:GetAttribute("Hiding") then
+			local char = v and v.Character
+			local hum = char and char:FindFirstChildWhichIsA("Humanoid")
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if char and hum and hrp and hum.Health > 0 then
+				if canSeeTarget(char, 50) and not char:GetAttribute("Hiding") then
 					moving:Stop()
 					local ReboundJs = Instance.new("ScreenGui")
 					local Static = Instance.new("ImageLabel")
@@ -255,21 +258,25 @@ local function Rebound()
 						}):Play()
 						task.spawn(function()
 							task.wait(0.3)
-							Plr.Character:FindFirstChildWhichIsA("Humanoid"):TakeDamage(100)
-							local stats = ReplicatedStorage.GameStats["Player_" .. Plr.Character.Name]
-							stats.Total.DeathCause.Value = "Rebound"
-							local hints = {
-								"You died to the entity designated as Rebound...",
-								"He could trick you by coming through the next doors in the next few seconds!",
-								"Whenever this happens, do not go forward, stay on your desired hiding spot!"
-							}
-							if ReplicatedStorage:FindFirstChild("RemotesFolder") then
-								remotesFolder = ReplicatedStorage:FindFirstChild("RemotesFolder")
-								firesignal(remotesFolder.DeathHint.OnClientEvent, hints, "Blue")
-							elseif ReplicatedStorage:FindFirstChild("Bricks") then
-								remotesFolder = ReplicatedStorage:FindFirstChild("Bricks")
-								firesignal(remotesFolder.DeathHint.OnClientEvent, hints)
+							if Plr.Character and Plr.Character:FindFirstChildWhichIsA("Humanoid") then
+								Plr.Character:FindFirstChildWhichIsA("Humanoid"):TakeDamage(100)
 							end
+							pcall(function()
+								local stats = ReplicatedStorage.GameStats["Player_" .. Plr.Character.Name]
+								stats.Total.DeathCause.Value = "Rebound"
+								local hints = {
+									"You died to the entity designated as Rebound...",
+									"He could trick you by coming through the next doors in the next few seconds!",
+									"Whenever this happens, do not go forward, stay on your desired hiding spot!"
+								}
+								if ReplicatedStorage:FindFirstChild("RemotesFolder") then
+									remotesFolder = ReplicatedStorage:FindFirstChild("RemotesFolder")
+									firesignal(remotesFolder.DeathHint.OnClientEvent, hints, "Blue")
+								elseif ReplicatedStorage:FindFirstChild("Bricks") then
+									remotesFolder = ReplicatedStorage:FindFirstChild("Bricks")
+									firesignal(remotesFolder.DeathHint.OnClientEvent, hints)
+								end
+							end)
 						end)
 						task.wait(0.5)
 						TweenService:Create(Static, TweenInfo.new(1), {
@@ -283,15 +290,16 @@ local function Rebound()
 					end)
 				end
 
-				if entityPart and not ((entityPart.Position - v.Character.HumanoidRootPart.Position).Magnitude > 65) and camShake then
+				if entityPart and not ((entityPart.Position - hrp.Position).Magnitude > 65) and camShake then
 					camShake:ShakeOnce(14, 9, 0, 1.5, 1, 6)
 				end
 			end
 		end
 	end)
 
-	local minRoom = math.max(1, latestRoom.Value - 7)
-	for i = latestRoom.Value, minRoom, -1 do
+	local startRoomNum = latestRoom.Value
+	local minRoom = math.max(1, startRoomNum - 7)
+	for i = startRoomNum, minRoom, -1 do
 		local room = currentRooms:FindFirstChild(tostring(i))
 		if room and room:FindFirstChild("RoomEntrance") then
 			local abc = room:FindFirstChild("RoomEntrance")
@@ -339,15 +347,15 @@ local function SpawnReb()
 	end
 	pcall(Rebound)
 
-	while maxRebounds ~= 0 do
+	while maxRebounds > 0 do
 		ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
-		task.wait(2)
+		task.wait(1.5)
 		pcall(Rebound)
-		maxRebounds = maxRebounds - 1
+		maxRebounds -= 1
 	end
 
 	if getgenv().GrantHardcoreAchievement then
-		getgenv().GrantHardcoreAchievement("Rebound")
+		getgenv().GrantHardcoreAchievement("Rebound", true)
 	end
 end
 
