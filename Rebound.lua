@@ -131,7 +131,7 @@ local function Rebound()
 	entityPart.CFrame = exitPart.CFrame + Vector3.new(0, 0.6, 0)
 	entityPart.CanCollide = false
 	entityPart.Anchored = true
-	task.wait(2.5)
+	task.wait(4)
 
 	if workspace:FindFirstChild("SeekMovingNewClone") or workspace:FindFirstChild("SeekMoving") then
 		entity:Destroy()
@@ -349,7 +349,7 @@ local function SpawnReb()
 
 	while maxRebounds > 0 do
 		ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
-		task.wait(1.5)
+		task.wait(2)
 		pcall(Rebound)
 		maxRebounds -= 1
 	end
