@@ -1,24 +1,103 @@
--- DeerGod (V5)
+-- Deergod Fixed (V5)
 local G = getgenv()
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
 
 local ghHost = table.concat({"raw", "github" .. "usercontent", "com"}, ".")
+local MODEL_URL = "https://" .. ghHost .. "/Francisco1692qzd/Doors-Hotel-Hardcore/main/DeerGod.rbxm"
 local CHASE_SND_URL = "https://" .. ghHost .. "/Francisco1692qzd/Doors-Hotel-Hardcore/refs/heads/main/DeerGodChaseTheme.mp3"
 
-G.LoadGithubAudio = function(url)
-	if not (writefile and getcustomasset and request) then return nil end
+local function getGameCamShake()
+	local ok, mg = pcall(function()
+		return require(Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("MainUI"):WaitForChild("Initiator"):WaitForChild("Main_Game"))
+	end)
+	if ok and mg and mg.camShaker then
+		return mg.camShaker, mg.camShaker.Presets
+	end
+	if G.HardcoreFallbackShake then
+		return G.HardcoreFallbackShake, G.HardcoreFallbackPresets
+	end
+	local okMod, CameraShaker = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("CameraShaker"))
+	end)
+	if okMod and CameraShaker then
+		local sh = CameraShaker.new(Enum.RenderPriority.Camera.Value + 1, function(cf)
+			local cam = workspace.CurrentCamera
+			if cam then cam.CFrame = cam.CFrame * cf end
+		end)
+		sh:Start()
+		G.HardcoreFallbackShake = sh
+		G.HardcoreFallbackPresets = CameraShaker.Presets
+		return sh, CameraShaker.Presets
+	end
+	return nil, nil
+end
 
-	local function generateFileName(u)
+local function loadDeerModel(url)
+	if writefile and getcustomasset and request then
 		local hash = 0
-		for i = 1, #u do
-			hash = (hash * 31 + string.byte(u, i)) % 2^32
+		for i = 1, #url do
+			hash = (hash * 31 + string.byte(url, i)) % 2^32
 		end
-		return "deergodchase_" .. tostring(hash) .. ".mp3"
+		local fileName = "deergod_v5_" .. tostring(hash) .. ".rbxm"
+		local okEx, exists = pcall(function() return isfile and isfile(fileName) end)
+		if okEx and exists then
+			local assetId = getcustomasset(fileName)
+			local okLoad, res = pcall(function() return game:GetObjects(assetId)[1] end)
+			if okLoad and res then return res end
+		end
+		local okReq, response = pcall(request, {Url = url, Method = "GET"})
+		if okReq and response and response.StatusCode == 200 and response.Body and #response.Body > 100 then
+			pcall(writefile, fileName, response.Body)
+			local assetId = getcustomasset(fileName)
+			local okLoad, res = pcall(function() return game:GetObjects(assetId)[1] end)
+			if okLoad and res then return res end
+		end
 	end
 
-	local fileName = generateFileName(url)
+	local okObj, objects = pcall(function() return game:GetObjects("rbxassetid://12262883448") end)
+	if okObj and objects and objects[1] then
+		return objects[1]
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "DeerGod"
+	local part = Instance.new("Part")
+	part.Name = "RushNew"
+	part.Size = Vector3.new(6, 8, 6)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.Parent = model
+
+	local att = Instance.new("Attachment", part)
+	local pe = Instance.new("ParticleEmitter", att)
+	pe.Texture = "rbxassetid://11394027261"
+	pe.Rate = 25
+	pe.Lifetime = NumberRange.new(0.25, 0.45)
+	pe.Speed = NumberRange.new(0, 1.5)
+	pe.Size = NumberSequence.new(5.5)
+	pe.LightEmission = 0.8
+	pe.LockedToPart = true
+
+	local light = Instance.new("PointLight", part)
+	light.Color = Color3.fromRGB(255, 210, 120)
+	light.Range = 28
+	light.Brightness = 3
+
+	return model
+end
+
+local function loadDeerAudio(url)
+	if not (writefile and getcustomasset and request) then return nil end
+
+	local hash = 0
+	for i = 1, #url do
+		hash = (hash * 31 + string.byte(url, i)) % 2^32
+	end
+	local fileName = "deergodchase_" .. tostring(hash) .. ".mp3"
 	local success, exists = pcall(function() return isfile and isfile(fileName) end)
 
 	if success and exists then
@@ -30,66 +109,7 @@ G.LoadGithubAudio = function(url)
 		Url = url,
 		Method = "GET"
 	})
-	if not okReq or not response or response.StatusCode ~= 200 or not response.Body or #response.Body < 500 then
-		return nil
-	end
-
-	pcall(writefile, fileName, response.Body)
-	local ok, assetId = pcall(getcustomasset, fileName)
-	return ok and assetId or nil
-end
-
-local function DeerGod()
-	local flySpeed = 15
-	local heightOffset = Vector3.new(0, 2, 0)
-	local gameData = ReplicatedStorage:WaitForChild("GameData")
-	local latestRoom = gameData:WaitForChild("LatestRoom")
-	local currentRooms = workspace:WaitForChild("CurrentRooms")
-	local player = Players.LocalPlayer
-
-	local startRoomNumber = latestRoom.Value
-	if startRoomNumber == 0 or startRoomNumber == 50 or startRoomNumber == 100 then return end
-
-	local startRoom = currentRooms:FindFirstChild(tostring(startRoomNumber))
-
-	local okObj, objects = pcall(function() return game:GetObjects("rbxassetid://12262883448") end)
-	local entity = okObj and objects and objects[1]
-	if not entity then return end
-
-	for _, obj in ipairs(entity:GetDescendants()) do
-		if obj:IsA("BasePart") then
-			obj.Anchored = true
-			obj.CanCollide = false
-		end
-	end
-	entity.Parent = workspace
-
-	local entityPart = entity:FindFirstChildWhichIsA("BasePart")
-	if not entityPart then entity:Destroy() return end
-
-	local chaseTheme = G.LoadGithubAudio(CHASE_SND_URL)
-	local chaseMusic = Instance.new("Sound", workspace)
-	chaseMusic.SoundId = chaseTheme or "rbxassetid://1843404009"
-	chaseMusic.Volume = 3
-	chaseMusic.Looped = true
-	chaseMusic:Play()
-
-	local camShake, cameraShaker
-	local okShake, mod = pcall(function() return require(ReplicatedStorage:WaitForChild("CameraShaker")) end)
-	if okShake and mod then
-		cameraShaker = mod
-		local camera = workspace.CurrentCamera
-		camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf) camera.CFrame = camera.CFrame * cf end)
-		camShake:Start()
-	end
-
-	local minRoom = math.max(1, latestRoom.Value - 7)
-	local waypoints, roomNumbers = {}, {}
-	local targetRooms = {}
-
-	for _, r in ipairs(currentRooms:GetChildren()) do
-		local num = tonumber(r.Name)
-		if num and not (num < minRoom) and not (num > latestRoom.Value + 1) then
+	if not okReq or not response or response.StatusCode ~= 200 or not response.Body or #response.Body  latestRoom.Value + 1) then
 			table.insert(roomNumbers, num)
 		end
 	end
@@ -98,98 +118,59 @@ local function DeerGod()
 	for _, num in ipairs(roomNumbers) do
 		local room = currentRooms:FindFirstChild(tostring(num))
 		if room then
-			table.insert(targetRooms, room)
 			local nodes = room:FindFirstChild("Nodes")
 			local nodeChildren = nodes and nodes:GetChildren() or {}
 			if #nodeChildren > 0 then
 				for v = 1, #nodeChildren do
 					local n = nodes:FindFirstChild(tostring(v))
-					if n then table.insert(waypoints, n.CFrame + heightOffset) end
+					if n then table.insert(waypoints, {cf = n.CFrame + heightOffset, room = room}) end
 				end
 			else
 				local entrance = room:FindFirstChild("RoomEntrance")
 				local exit = room:FindFirstChild("RoomExit")
-				if entrance then table.insert(waypoints, entrance.CFrame + heightOffset) end
-				if exit then table.insert(waypoints, exit.CFrame + heightOffset) end
-				if not entrance and not exit then table.insert(waypoints, room:GetBoundingBox() + heightOffset) end
+				if entrance then table.insert(waypoints, {cf = entrance.CFrame + heightOffset, room = room}) end
+				if exit then table.insert(waypoints, {cf = exit.CFrame + heightOffset, room = room}) end
+				if not entrance and not exit then
+					table.insert(waypoints, {cf = room:GetBoundingBox() + heightOffset, room = room})
+				end
 			end
 		end
-	end
-
-	local breakableLights = {}
-	for _, room in ipairs(targetRooms) do
-		for _, obj in ipairs(room:GetDescendants()) do
-			if obj:IsA("Light") or obj:IsA("Beam") or obj:IsA("ParticleEmitter") or obj:IsA("SurfaceGui") or obj:IsA("BillboardGui") then
-				local parentPart = obj:FindFirstAncestorWhichIsA("BasePart")
-				if parentPart then
-					table.insert(breakableLights, {inst = obj, part = parentPart, kind = "toggle", broken = false})
-				end
-			elseif obj:IsA("BasePart") and (obj.Material == Enum.Material.Neon or obj.Name:lower():find("bulb") or obj.Name:lower():find("neon")) then
-				table.insert(breakableLights, {inst = obj, part = obj, kind = "part", broken = false})
-			end
-		end
-	end
-
-	if startRoom then
-		task.spawn(function()
-			while startRoom and startRoom.Parent do
-				local anyAlive = false
-				for _, item in ipairs(breakableLights) do
-					if not item.broken and item.inst and item.inst.Parent and item.inst:IsDescendantOf(startRoom) then
-						anyAlive = true
-						if item.kind == "toggle" and item.inst:IsA("Light") and math.random(1, 2) == 1 then
-							item.inst.Enabled = not item.inst.Enabled
-						elseif item.kind == "part" and math.random(1, 2) == 1 then
-							item.inst.Material = (item.inst.Material == Enum.Material.Neon) and Enum.Material.SmoothPlastic or Enum.Material.Neon
-						end
-					end
-				end
-				if not anyAlive then break end
-				task.wait(0.1)
-			end
-		end)
 	end
 
 	if #waypoints > 0 then
-		if entity:IsA("Model") then entity:PivotTo(waypoints[1]) else entityPart.CFrame = waypoints[1] end
+		if entity:IsA("Model") then entity:PivotTo(waypoints[1].cf) else entityPart.CFrame = waypoints[1].cf end
 	end
 
 	local killed, active = false, true
-	local lastShatterSound = 0
+	local shatteredRooms = {}
 
-	local function smashNearbyLights()
-		local pos = entityPart.Position
-		local didSmash = false
-		for _, item in ipairs(breakableLights) do
-			if not item.broken and item.part and item.part.Parent then
-				if not ((item.part.Position - pos).Magnitude > 22) then
-					item.broken = true
-					didSmash = true
-					if item.kind == "toggle" then
-						if item.inst and item.inst.Parent then
-							item.inst.Enabled = false
-						end
-					elseif item.kind == "part" then
-						if item.inst and item.inst.Parent then
-							item.inst.Material = Enum.Material.SmoothPlastic
-							item.inst.Color = Color3.fromRGB(35, 35, 40)
-						end
-					end
+	local function shatterEntireRoom(room)
+		if not room or not room.Parent or shatteredRooms[room] then return end
+		shatteredRooms[room] = true
+
+		if moduleEvents and moduleEvents.shatter then
+			pcall(function() moduleEvents.shatter(room) end)
+		else
+			for _, obj in ipairs(room:GetDescendants()) do
+				if obj:IsA("Light") then
+					obj.Enabled = false
+				elseif obj:IsA("BasePart") and (obj.Material == Enum.Material.Neon or obj.Name:lower():find("bulb") or obj.Name:lower():find("neon")) then
+					obj.Material = Enum.Material.SmoothPlastic
+					obj.Color = Color3.fromRGB(35, 35, 40)
 				end
 			end
-		end
-
-		if didSmash and (tick() - lastShatterSound) > 0.35 then
-			lastShatterSound = tick()
 			local shatter = Instance.new("Sound")
 			shatter.SoundId = "rbxassetid://9114221580"
-			shatter.Volume = 1.6
-			shatter.PlaybackSpeed = math.random(90, 115) / 100
+			shatter.Volume = 2
 			shatter.Parent = entityPart
 			shatter:Play()
-			game:GetService("Debris"):AddItem(shatter, 2)
+			Debris:AddItem(shatter, 2.5)
 		end
 	end
+
+	local rayParams = RaycastParams.new()
+	rayParams.FilterDescendantsInstances = {entity}
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
 	local function canSeeTarget(target, range)
 		if killed then return false end
@@ -198,9 +179,6 @@ local function DeerGod()
 		local origin = entityPart.Position
 		local diff = hrp.Position - origin
 		if diff.Magnitude > range then return false end
-		local rayParams = RaycastParams.new()
-		rayParams.FilterDescendantsInstances = {entity}
-		rayParams.FilterType = Enum.RaycastFilterType.Exclude
 		local result = workspace:Raycast(origin, diff.Unit * range, rayParams)
 		if result and result.Instance and result.Instance:IsDescendantOf(target) then
 			killed = true
@@ -210,17 +188,20 @@ local function DeerGod()
 	end
 
 	task.wait(1)
+	if #waypoints > 0 and waypoints[1].room then
+		shatterEntireRoom(waypoints[1].room)
+	end
+
 	task.spawn(function()
 		while active and entity and entity.Parent do
 			task.wait(0.08)
-			smashNearbyLights()
 			local char = player.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if char and hum and hum.Health > 0 and canSeeTarget(char, 50) and not char:GetAttribute("Hiding") then
 				hum:TakeDamage(100)
 				pcall(function()
 					ReplicatedStorage.GameStats["Player_" .. char.Name].Total.DeathCause.Value = "Deer God"
-					local hints = {"You died to Dear god...", "Hide wont work, so try running", "Avoid eye contact!"}
+					local hints = {"You died to Deergod...", "Hide wont work, so, try running", "Avoid eye contact!"}
 					local rem = ReplicatedStorage:FindFirstChild("RemotesFolder") or ReplicatedStorage:FindFirstChild("Bricks")
 					if rem then firesignal(rem.DeathHint.OnClientEvent, hints, "Blue") end
 				end)
@@ -231,14 +212,19 @@ local function DeerGod()
 	task.spawn(function()
 		while active and entity and entity.Parent do
 			task.wait(1.6)
-			if active and camShake and cameraShaker then camShake:Shake(cameraShaker.Presets.Earthquake) end
+			if active and camShake and presets then camShake:Shake(presets.Earthquake) end
 		end
 	end)
 
 	local startTime = tick()
 	for idx = 2, #waypoints do
 		if not entity or not entity.Parent then break end
-		local targetPos = waypoints[idx].Position
+		local wp = waypoints[idx]
+		if wp.room then
+			shatterEntireRoom(wp.room)
+		end
+
+		local targetPos = wp.cf.Position
 		local startPos = entity:GetPivot().Position
 		local duration = math.max((targetPos - startPos).Magnitude / flySpeed, 0.05)
 		local elapsed = 0
@@ -270,4 +256,4 @@ local function DeerGod()
 	if chaseMusic then chaseMusic:Destroy() end
 end
 
-task.spawn(DeerGod)
+task.spawn(function() pcall(DeerGod) end)
