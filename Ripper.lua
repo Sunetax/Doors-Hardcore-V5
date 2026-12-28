@@ -1,9 +1,35 @@
--- Ripper (V5)
+-- Ripper Fixed (V5)
 local G = getgenv()
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+
+local function getGameCamShake()
+	local ok, mg = pcall(function()
+		return require(Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("MainUI"):WaitForChild("Initiator"):WaitForChild("Main_Game"))
+	end)
+	if ok and mg and mg.camShaker then
+		return mg.camShaker, mg.camShaker.Presets
+	end
+	if G.HardcoreFallbackShake then
+		return G.HardcoreFallbackShake, G.HardcoreFallbackPresets
+	end
+	local okMod, CameraShaker = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("CameraShaker"))
+	end)
+	if okMod and CameraShaker then
+		local sh = CameraShaker.new(Enum.RenderPriority.Camera.Value + 1, function(cf)
+			local cam = workspace.CurrentCamera
+			if cam then cam.CFrame = cam.CFrame * cf end
+		end)
+		sh:Start()
+		G.HardcoreFallbackShake = sh
+		G.HardcoreFallbackPresets = CameraShaker.Presets
+		return sh, CameraShaker.Presets
+	end
+	return nil, nil
+end
 
 G.LoadGithubModel = function(url)
 	if not (writefile and getcustomasset and request) then return nil end
@@ -130,16 +156,9 @@ local function SPAWNHORROR()
 	local ambruhspeed = 120
 	local ambruhheight = Vector3.new(0, 8, 0)
 
-	local camShake, cameraShaker
-	local okShake, mod = pcall(function() return require(ReplicatedStorage:WaitForChild("CameraShaker")) end)
-	if okShake and mod then
-		cameraShaker = mod
-		local camera = workspace.CurrentCamera
-		camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf)
-			camera.CFrame = camera.CFrame * cf
-		end)
-		camShake:Start()
-		camShake:Shake(cameraShaker.Presets.Earthquake)
+	local camShake, presets = getGameCamShake()
+	if camShake and presets then
+		camShake:Shake(presets.Earthquake)
 	end
 
 	local domain = table.concat({"raw", "github" .. "usercontent", "com"}, ".")
@@ -228,7 +247,7 @@ local function SPAWNHORROR()
 		if entity:IsA("Model") then entity:PivotTo(waypoints[1].cf) else entityPart.CFrame = waypoints[1].cf end
 	end
 
-	local function canSeeTarget(target, size)
+		local function canSeeTarget(target, size)
 		if killed then return false end
 		local hrp = target:FindFirstChild("HumanoidRootPart")
 		if not hrp then return false end
@@ -374,7 +393,7 @@ local function SPAWNHORROR()
 	end
 
 	if not breakMove and entity and entity.Parent then
-		if camShake and cameraShaker then camShake:Shake(cameraShaker.Presets.Explosion) end
+		if camShake and presets then camShake:Shake(presets.Explosion) end
 		local lastR = currentRooms:FindFirstChild(tostring(latestRoom.Value))
 		if lastR and lastR:FindFirstChild("Door") then
 			pcall(function() lastR.Door.ClientOpen:FireServer() end)
