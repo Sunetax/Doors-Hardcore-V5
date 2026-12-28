@@ -1,4 +1,4 @@
--- Cease (V5)
+-- Cease Fixed (V5)
 local G = getgenv()
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +7,32 @@ local Players = game:GetService("Players")
 
 local ghHost = table.concat({"raw", "github" .. "usercontent", "com"}, ".")
 local MODEL_URL = "https://" .. ghHost .. "/Francisco1692qzd/Doors-Hotel-Hardcore/main/Cease.rbxm"
+
+local function getGameCamShake()
+	local ok, mg = pcall(function()
+		return require(Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("MainUI"):WaitForChild("Initiator"):WaitForChild("Main_Game"))
+	end)
+	if ok and mg and mg.camShaker then
+		return mg.camShaker, mg.camShaker.Presets
+	end
+	if G.HardcoreFallbackShake then
+		return G.HardcoreFallbackShake, G.HardcoreFallbackPresets
+	end
+	local okMod, CameraShaker = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("CameraShaker"))
+	end)
+	if okMod and CameraShaker then
+		local sh = CameraShaker.new(Enum.RenderPriority.Camera.Value + 1, function(cf)
+			local cam = workspace.CurrentCamera
+			if cam then cam.CFrame = cam.CFrame * cf end
+		end)
+		sh:Start()
+		G.HardcoreFallbackShake = sh
+		G.HardcoreFallbackPresets = CameraShaker.Presets
+		return sh, CameraShaker.Presets
+	end
+	return nil, nil
+end
 
 G.LoadGithubModel = function(url)
 	if not (writefile and getcustomasset and request) then return nil end
@@ -69,14 +95,9 @@ local function ceasetheroom()
 	local entityPart = entity:FindFirstChild("Cease") or entity:FindFirstChildWhichIsA("BasePart")
 	if not entityPart then entity:Destroy() return end
 
-	local camShake, cameraShaker
-	local okShake, mod = pcall(function() return require(ReplicatedStorage:WaitForChild("CameraShaker")) end)
-	if okShake and mod then
-		cameraShaker = mod
-		local camera = workspace.CurrentCamera
-		camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf) camera.CFrame = camera.CFrame * cf end)
-		camShake:Start()
-		camShake:Shake(cameraShaker.Presets.Earthquake)
+	local camShake, presets = getGameCamShake()
+	if camShake and presets then
+		camShake:Shake(presets.Earthquake)
 	end
 
 	local silenceSound = entity:FindFirstChild("Silence", true)
@@ -161,6 +182,10 @@ local function ceasetheroom()
 	end
 
 	local killed, active = false, true
+	local rayParams = RaycastParams.new()
+	rayParams.FilterDescendantsInstances = {entity}
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
 	local function canSeeTarget(target, range)
 		if killed then return false end
 		local hrp = target:FindFirstChild("HumanoidRootPart")
@@ -168,17 +193,14 @@ local function ceasetheroom()
 		local origin = entityPart.Position
 		local diff = hrp.Position - origin
 		if diff.Magnitude > range then return false end
-		local rayParams = RaycastParams.new()
-		rayParams.FilterDescendantsInstances = {entity}
-		rayParams.FilterType = Enum.RaycastFilterType.Exclude
 		local result = workspace:Raycast(origin, diff.Unit * range, rayParams)
 		if result and result.Instance and result.Instance:IsDescendantOf(target) then
-			killed = true
 			return true
 		end
 		return false
 	end
 
+	local lastCharPos = nil
 	task.spawn(function()
 		while active and entity and entity.Parent do
 			task.wait(0.05)
@@ -186,7 +208,12 @@ local function ceasetheroom()
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local hrp = char and char:FindFirstChild("HumanoidRootPart")
 			if char and hum and hrp and hum.Health > 0 then
-				if canSeeTarget(char, 60) and hum.MoveDirection.Magnitude > 0 then
+				local movedDist = lastCharPos and (hrp.Position - lastCharPos).Magnitude or 0
+				lastCharPos = hrp.Position
+				local isMoving = (hum.MoveDirection.Magnitude > 0.05) or (movedDist > 0.18)
+
+				if not killed and isMoving and canSeeTarget(char, 65) then
+					killed = true
 					hum:TakeDamage(100)
 					pcall(function()
 						ReplicatedStorage.GameStats["Player_" .. char.Name].Total.DeathCause.Value = "Cease"
@@ -230,3 +257,4 @@ local function ceasetheroom()
 end
 
 task.spawn(function() pcall(ceasetheroom) end)
+
