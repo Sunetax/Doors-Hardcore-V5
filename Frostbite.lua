@@ -1,3 +1,4 @@
+-- Frostbite Fixed (V5)
 local hints = {
 	"You seem to have freeze'd out...",
 	"Maybe something that can keep you warm?"
@@ -11,6 +12,31 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local G = getgenv()
+
+local function getGameCamShake()
+	local ok, mg = pcall(function()
+		return require(Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("MainUI"):WaitForChild("Initiator"):WaitForChild("Main_Game"))
+	end)
+	if ok and mg and mg.camShaker then
+		return mg.camShaker
+	end
+	if G.HardcoreFallbackShake then
+		return G.HardcoreFallbackShake
+	end
+	local okMod, CameraShaker = pcall(function()
+		return require(rep:WaitForChild("CameraShaker"))
+	end)
+	if okMod and CameraShaker then
+		local sh = CameraShaker.new(Enum.RenderPriority.Camera.Value + 1, function(cf)
+			local cam = workspace.CurrentCamera
+			if cam then cam.CFrame = cam.CFrame * cf end
+		end)
+		sh:Start()
+		G.HardcoreFallbackShake = sh
+		return sh
+	end
+	return nil
+end
 
 G.LoadGithubModel = function(url)
 	if not (writefile and getcustomasset and request) then return nil end
@@ -60,31 +86,17 @@ task.spawn(function()
 	local room = workspace.CurrentRooms:FindFirstChild(tostring(latestRoom.Value))
 	if not room then return end
 
-	local camera = workspace.CurrentCamera
-	local camShake = nil
-	local shakeOk, cameraShaker = pcall(function()
-		return require(rep:WaitForChild("CameraShaker"))
-	end)
-
-	if shakeOk and cameraShaker then
-		camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf)
-			camera.CFrame = camera.CFrame * cf
-		end)
-		camShake:Start()
-	end
-
+	local camShake = getGameCamShake()
 	local player = Players.LocalPlayer
 	local entity = G.LoadGithubModel and G.LoadGithubModel(frostURL)
-	if not entity then
-		if camShake then camShake:Stop() end
-		return
-	end
+	if not entity then return end
 
 	local staticSound = nil
 	for _, obj in ipairs(entity:GetDescendants()) do
 		if obj:IsA("BasePart") then
 			obj.Anchored = true
 			obj.CanCollide = false
+			obj.Transparency = 1
 		elseif obj:IsA("Sound") then
 			if obj.Name == "Static Effect" then
 				staticSound = obj
@@ -99,10 +111,10 @@ task.spawn(function()
 
 	local part = entity:FindFirstChild("Part") or entity:FindFirstChildWhichIsA("BasePart")
 	if not part then
-		if camShake then camShake:Stop() end
 		entity:Destroy()
 		return
 	end
+	part.Transparency = 1
 
 	local spawnCFrame
 	local nodes = room:FindFirstChild("Nodes")
@@ -129,7 +141,8 @@ task.spawn(function()
 		staticSound:Play()
 	end
 
-	local shaking = true
+
+			local shaking = true
 	local active = false
 	local turn1 = true
 
@@ -159,7 +172,7 @@ task.spawn(function()
 	task.wait(2.8)
 	active = true
 
-			local frostCC = Instance.new("ColorCorrectionEffect")
+	local frostCC = Instance.new("ColorCorrectionEffect")
 	frostCC.Name = "FrostbiteColorCorrection"
 	frostCC.TintColor = Color3.fromRGB(255, 255, 255)
 	frostCC.Saturation = 0
@@ -265,7 +278,6 @@ task.spawn(function()
 			end
 			task.wait(0.5)
 		end
-		if camShake then camShake:Stop() end
 	end)
 
 	task.delay(6, function()
