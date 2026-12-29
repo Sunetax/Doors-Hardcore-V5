@@ -42,11 +42,6 @@ local function applyDarkSettings()
 	Lighting.OutdoorAmbient = Color3.fromRGB(4, 4, 6)
 	Lighting.Brightness = 0.15
 	Lighting.ExposureCompensation = -0.35
-	Lighting.FogColor = Color3.fromRGB(4, 4, 6)
-	Lighting.FogStart = 5
-	if Lighting.FogEnd > 55 or Lighting.FogEnd == 0 then
-		Lighting.FogEnd = 55
-	end
 end
 
 local function enableDarkRooms()
@@ -142,7 +137,7 @@ end
 
 local function createWireSegment(p1, p2, parent)
 	local dist = (p2 - p1).Magnitude
-	if dist < 0.05 then return end
+	if 0.05 > dist then return end
 	local wire = Instance.new("Part")
 	wire.Name = "GarlandWire"
 	wire.Size = Vector3.new(0.12, 0.12, dist + 0.08)
@@ -160,12 +155,12 @@ local function spawnRoomGarlands(room)
 	if room:FindFirstChild("CustomChristmasGarlands") then return end
 	local wallParts = {}
 	for _, obj in ipairs(room:GetDescendants()) do
-		if obj:IsA("BasePart") and obj.Transparency < 0.5 and obj.Size.Y >= 7.5 then
+		if obj:IsA("BasePart") and 0.5 > obj.Transparency and obj.Size.Y >= 7.5 then
 			local n = string.lower(obj.Name)
 			if not string.find(n, "door") and not string.find(n, "closet") and not string.find(n, "wardrobe") then
 				local maxHoriz = math.max(obj.Size.X, obj.Size.Z)
 				local minHoriz = math.min(obj.Size.X, obj.Size.Z)
-				if maxHoriz >= 9 and maxHoriz <= 95 and minHoriz <= 6 then
+				if maxHoriz >= 9 and 95 >= maxHoriz and 6 >= minHoriz then
 					table.insert(wallParts, obj)
 				end
 			end
@@ -343,7 +338,7 @@ end
 local function findSafeCenterInsideRoom(room)
 	local floorParts = {}
 	for _, obj in ipairs(room:GetDescendants()) do
-		if obj:IsA("BasePart") and obj.CanCollide and obj.Transparency < 1 then
+		if obj:IsA("BasePart") and obj.CanCollide and 1 > obj.Transparency then
 			local n = string.lower(obj.Name)
 			local p = obj.Parent and string.lower(obj.Parent.Name) or ""
 			if string.find(n, "floor") or string.find(p, "floor") then
@@ -360,7 +355,7 @@ local function findSafeCenterInsideRoom(room)
 		minY, maxY = math.min(minY, pos.Y - half.Y), math.max(maxY, pos.Y + half.Y)
 		minZ, maxZ = math.min(minZ, pos.Z - half.Z), math.max(maxZ, pos.Z + half.Z)
 	end
-	if (maxX - minX) < MIN_ROOM_SIZE or (maxZ - minZ) < MIN_ROOM_SIZE then return nil end
+	if MIN_ROOM_SIZE > (maxX - minX) or MIN_ROOM_SIZE > (maxZ - minZ) then return nil end
 	local center = Vector3.new((minX + maxX) * 0.5, maxY + 4, (minZ + maxZ) * 0.5)
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -388,11 +383,11 @@ local function processRoom(room)
 		end
 		spawnRoomGarlands(room)
 		if not roomNum or roomNum == 50 or roomNum >= 100 then return end
-		local canEarly = (roomNum >= EARLY_RANGE[1] and roomNum <= EARLY_RANGE[2]) and (earlySpawnsCount < MAX_EARLY_SPAWNS)
-		local canLate = (roomNum >= LATE_RANGE[1] and roomNum <= LATE_RANGE[2]) and (lateSpawnsCount < MAX_LATE_SPAWNS)
+		local canEarly = (roomNum >= EARLY_RANGE[1] and EARLY_RANGE[2] >= roomNum) and (MAX_EARLY_SPAWNS > earlySpawnsCount)
+		local canLate = (roomNum >= LATE_RANGE[1] and LATE_RANGE[2] >= roomNum) and (MAX_LATE_SPAWNS > lateSpawnsCount)
 		if not canEarly and not canLate then return end
 		local safeGround = findSafeCenterInsideRoom(room)
-		if safeGround and math.random(1, 100) <= 65 then
+		if safeGround and 65 >= math.random(1, 100) then
 			spawnChristmasTree(room, safeGround, roomNum)
 			if canEarly then earlySpawnsCount += 1 else lateSpawnsCount += 1 end
 		end
@@ -410,3 +405,4 @@ end
 currentRooms.ChildAdded:Connect(function(newRoom)
 	task.spawn(processRoom, newRoom)
 end)
+
