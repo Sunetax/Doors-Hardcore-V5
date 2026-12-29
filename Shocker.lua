@@ -61,7 +61,7 @@ local function safeShake(hum, duration, intensity)
 	if not hum or not hum.Parent then return end
 	task.spawn(function()
 		local elapsed = 0
-		while elapsed < duration and hum and hum.Parent do
+		while duration > elapsed and hum and hum.Parent do
 			elapsed += RunService.Heartbeat:Wait()
 			local fade = 1 - math.clamp(elapsed / duration, 0, 1)
 			local mag = intensity * fade
@@ -132,7 +132,10 @@ local function SpawnShocker()
 		return toEntity:Dot(cam.CFrame.LookVector) > 0.68
 	end
 
+	local dismissed = false
 	local function dismissShocker(grantAch)
+		if dismissed then return end
+		dismissed = true
 		if grantAch and getgenv().GrantHardcoreAchievement then
 			getgenv().GrantHardcoreAchievement("Shocker")
 		end
@@ -148,17 +151,17 @@ local function SpawnShocker()
 		end
 	end
 
-	task.wait(0.15)
+	task.wait(0.12)
 	if not isPlayerLooking() then
 		dismissShocker(true)
 		return
 	end
 
-	local lookingTime = 0
+	local lookingTime = 0.05
 	local timeAway = 0
 	local hasAttacked = false
 
-	while entity and entity.Parent and not hasAttacked do
+	while entity and entity.Parent and not hasAttacked and not dismissed do
 		task.wait(0.05)
 		if not char or not char.Parent or not hum or not (hum.Health > 0) then
 			if entity then entity:Destroy() end
@@ -170,12 +173,9 @@ local function SpawnShocker()
 			timeAway = 0
 		else
 			timeAway += 0.05
-			if lookingTime > 0.1 and timeAway >= 0.15 then
+			if lookingTime > 0 and timeAway >= 0.1 then
 				dismissShocker(true)
 				return
-			end
-			if timeAway >= 0.5 then
-				lookingTime = 0
 			end
 		end
 
