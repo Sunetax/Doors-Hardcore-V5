@@ -130,6 +130,10 @@ runSafe("HardcoreAchievements.lua")
 task.wait(0.3)
 runSafe("HardcoreChristmasTheme.lua")
 
+task.wait(0.3)
+runSafe("HardcoreCleaner.lua")
+
+
 local function startEntityTimer(fileName, delaySec, waitDoor)
 	coroutine.wrap(function()
 		getScript(fileName)
