@@ -1,4 +1,4 @@
--- Dergod Fixed (V5)
+-- Deergod Fixed (V5)
 local G = getgenv()
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
