@@ -104,11 +104,11 @@ task.spawn(function()
 
 	caption.TextColor3 = Color3.fromRGB(255, 0, 0)
 	require(Players.LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game).caption("Hardcore Initiated.", true)
-	task.wait(4)
+	task.wait(5)
 
 	caption.TextColor3 = Color3.fromRGB(255, 115, 115)
 	require(Players.LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game).caption("Made by Noonie (Scripter & Modeler) and Ping (Scripter)", true)
-	task.wait(3)
+	task.wait(5)
 
 	caption.TextColor3 = Color3.fromRGB(164, 255, 156)
 	require(Players.LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game).caption("Fix version made by Sunetax (Fix old scripts) and Francisco1692 (got old scripts)", true)
@@ -118,19 +118,19 @@ task.spawn(function()
 	require(Players.LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game).caption("Merry Christmas!", true)
 end)
 
-task.wait(1)
+task.wait(0.1)
 runSafe("Sprint.lua")
 
-task.wait(1)
+task.wait(0.1)
 runSafe("LightsFromDoorsHardcore.lua")
 
-task.wait(1)
+task.wait(0.1)
 runSafe("HardcoreAchievements.lua")
 
-task.wait(0.3)
+task.wait(0.1)
 runSafe("HardcoreChristmasTheme.lua")
 
-task.wait(0.3)
+task.wait(0.1)
 runSafe("HardcoreCleaner.lua")
 
 
