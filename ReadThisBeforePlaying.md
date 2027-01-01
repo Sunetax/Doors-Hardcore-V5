@@ -1,12 +1,12 @@
 # DOORS Hardcore V5 (Fixed & Christmas Edition)
 
  **Important information to executors!**
- Changes to executors: In recent updates to Arceus X, methods for loading "monstrous" (enormous) files—specifically via `getcustomasset` and `GetObject:()`—have been removed from what was previously a functional executor.
+ Changes to executors: In recent updates to Arceus X, methods for loading "monstrous" (enormous) files—specifically via `getcustomasset` and `GetObjects`—have been removed from what was previously a functional executor.
 
 ⚠️ **Guys, read this before playing!**
 
 ### 📱 Mobile Executors Support
-* **Works on:** **Codex**,  and other high-UNC executors.
+* **Works on:** **Codex**, **Cryptic**, **Vega X** and other high-UNC executors.
 * **Does NOT work on:** **Delta** (causes UI freezes due to asset caching issues on long runs).
 
 ### 💻 PC Executors Support
